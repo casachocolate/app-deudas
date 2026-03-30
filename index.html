@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deudas Clientes</title>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+<style>
+body{
+    font-family: Arial;
+    background:#0f172a;
+    color:white;
+    padding:10px;
+}
+
+h2{
+    text-align:center;
+}
+
+input,button{
+    width:100%;
+    padding:10px;
+    margin:5px 0;
+    border-radius:8px;
+    border:none;
+}
+
+button{
+    background:#2563eb;
+    color:white;
+    cursor:pointer;
+}
+
+.cliente{
+    background:#1e293b;
+    padding:10px;
+    margin:5px 0;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.panel{
+    display:none;
+    background:#020617;
+    padding:10px;
+    border-radius:10px;
+}
+
+/* COLORES */
+.queso{
+    background: repeating-linear-gradient(
+        to right,
+        #fde047,
+        #fde047 30px,
+        #facc15 30px,
+        #facc15 60px
+    );
+    color: black;
+}
+
+.harina{
+    background: repeating-linear-gradient(
+        to right,
+        #fbcfe8,
+        #fbcfe8 30px,
+        #f9a8d4 30px,
+        #f9a8d4 60px
+    );
+    color: black;
+}
+
+.chocolate{
+    background: repeating-linear-gradient(
+        to right,
+        #78350f,
+        #78350f 30px,
+        #92400e 30px,
+        #92400e 60px
+    );
+    color: white;
+}
+</style>
+</head>
+
+<body>
+
+<h2>📊 Deudas Clientes</h2>
+
+<input id="buscador" placeholder="🔍 Buscar cliente...">
+<button onclick="nuevo()">➕ Nuevo Cliente</button>
+
+<div id="lista"></div>
+
+<div id="detalle" class="panel">
+<h3>👤 Cliente</h3>
+
+<input id="nombre" placeholder="Nombre">
+<input id="direccion" placeholder="Dirección">
+<input id="telefono" placeholder="Teléfono">
+<input id="facturacion" placeholder="Facturación">
+
+<h4>💰 Deudas</h4>
+<input id="queso" class="queso" type="number">
+<input id="harina" class="harina" type="number">
+<input id="chocolate" class="chocolate" type="number">
+
+<h3 id="total">Total: $0</h3>
+
+<button onclick="eliminar()">🗑️ Eliminar cliente</button>
+</div>
+
+<script>
+
+const supabaseUrl = "https://casachocolate-app-deudas.vercel.app/";
+const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVubnh4dWl3cHhpZWxydXZ0b2V2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MTU1ODQsImV4cCI6MjA5MDM5MTU4NH0.51-DS6E2WpW144G_Bu0jxuK7O5nL6HO0VuxhywfoMNE";
+
+const { createClient } = supabase;
+const supabaseClient = createClient(supabaseUrl, supabaseKey);
+
+let actual = null;
+
+function calcular(c){
+    return (c.queso||0)+(c.harina||0)+(c.chocolate||0);
+}
+function formato(numero){
+    return Number(numero || 0).toLocaleString('es-CL');
+}
+
+// CARGAR
+async function cargar(){
+    let {data} = await supabaseClient.from('clientes').select('*');
+    render(data || []);
+}
+
+// RENDER
+function render(data){
+    lista.innerHTML = "";
+
+    data.sort((a,b)=>calcular(b)-calcular(a));
+
+    data.forEach(c=>{
+        const div = document.createElement("div");
+        div.className = "cliente";
+        div.innerText = `${c.nombre || "Sin nombre"} - $${formato(calcular(c))}`;
+        div.onclick = () => ver(c);
+        lista.appendChild(div);
+    });
+}
+
+// VER CLIENTE
+function ver(c){
+    actual = c;
+    detalle.style.display="block";
+
+    nombre.value = c.nombre || "";
+    direccion.value = c.direccion || "";
+    telefono.value = c.telefono || "";
+    facturacion.value = c.facturacion || "";
+
+    queso.value = c.queso || 0;
+    harina.value = c.harina || 0;
+    chocolate.value = c.chocolate || 0;
+
+    actualizar(false);
+}
+
+// ACTUALIZAR
+async function actualizar(save=true){
+
+    if(!actual) return;
+
+    actual.nombre = nombre.value;
+    actual.direccion = direccion.value;
+    actual.telefono = telefono.value;
+    actual.facturacion = facturacion.value;
+
+    actual.queso = Number(queso.value);
+    actual.harina = Number(harina.value);
+    actual.chocolate = Number(chocolate.value);
+
+    total.innerText = "Total: $" + formato(calcular(actual));
+function formato(numero){
+    return Number(numero).toLocaleString('es-CL');
+}
+    if(save){
+        await supabaseClient.from('clientes').update({
+            nombre:actual.nombre,
+            direccion:actual.direccion,
+            telefono:actual.telefono,
+            facturacion:actual.facturacion,
+            queso:actual.queso,
+            harina:actual.harina,
+            chocolate:actual.chocolate,
+            total:calcular(actual)
+        }).eq('id', actual.id);
+    }
+}
+
+// LISTENERS
+nombre.oninput = ()=>actualizar();
+direccion.oninput = ()=>actualizar();
+telefono.oninput = ()=>actualizar();
+facturacion.oninput = ()=>actualizar();
+queso.oninput = ()=>actualizar();
+harina.oninput = ()=>actualizar();
+chocolate.oninput = ()=>actualizar();
+
+// NUEVO CLIENTE
+async function nuevo(){
+
+    let { data, error } = await supabaseClient
+        .from('clientes')
+        .insert([{
+            nombre:"Nuevo Cliente",
+            direccion:"",
+            telefono:"",
+            facturacion:"",
+            queso:0,
+            harina:0,
+            chocolate:0,
+            total:0
+        }])
+        .select();
+
+    if(error){
+        alert("Error al crear cliente");
+        return;
+    }
+
+    if(data && data.length > 0){
+        ver(data[0]);
+    }
+
+    cargar();
+}
+
+// ELIMINAR
+async function eliminar(){
+    await supabaseClient.from('clientes').delete().eq('id', actual.id);
+    detalle.style.display="none";
+    cargar();
+}
+
+// BUSCADOR
+buscador.oninput = async (e)=>{
+    let t = e.target.value.toLowerCase();
+
+    let {data} = await supabaseClient.from('clientes').select('*');
+
+    let filtrados = (data || []).filter(c =>
+        (c.nombre || "").toLowerCase().includes(t)
+    );
+
+    render(filtrados);
+};
+
+// INICIAR
+cargar();
+
+</script>
+
+</body>
+</html>
